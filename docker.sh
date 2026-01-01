@@ -162,7 +162,7 @@ uninstall_docker() {
 menu() {
   clear
   echo "=================================="
-  echo " Docker & Docker Compose 管理脚本"
+  echo " 一键安装 Docker & Docker Compose"
   echo "=================================="
   echo "1️⃣  安装 Docker + Docker Compose"
   echo "2️⃣  卸载 Docker（含数据）"
