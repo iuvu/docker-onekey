@@ -102,30 +102,58 @@ install_docker() {
 # 卸载 Docker（含数据）
 # -------------------------------
 uninstall_docker() {
-  echo "⚠️ 即将卸载 Docker（包含所有容器与镜像数据）"
-  read -rp "确认继续？[y/N]: " confirm
-  [[ "$confirm" =~ ^[Yy]$ ]] || return
+  echo "⚠️ 即将【彻底卸载】 Docker（不可恢复）"
+  echo "    - 所有容器 / 镜像 / 卷 / 网络"
+  echo "    - Docker Compose / containerd / runc"
+  echo "    - 所有配置与数据"
+  read -rp "确认继续？请输入 yes 确认: " confirm
+  [[ "$confirm" == "yes" ]] || {
+    echo "❌ 已取消"
+    return
+  }
 
   detect_os
 
-  systemctl stop docker 2>/dev/null || true
+  echo "🛑 停止 Docker 服务..."
+  systemctl stop docker docker.socket containerd 2>/dev/null || true
+  systemctl disable docker docker.socket containerd 2>/dev/null || true
 
-  case "$OS" in
-    ubuntu|debian)
-      apt purge -y docker-ce docker-ce-cli containerd.io docker-compose-plugin docker-ce-rootless-extras
-      apt autoremove -y
-      ;;
-    centos|rocky|almalinux)
-      yum remove -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
-      ;;
-  esac
-
+  echo "🧹 删除容器 / 镜像 / 卷 / 网络..."
   rm -rf /var/lib/docker
   rm -rf /var/lib/containerd
+
+  echo "🧹 删除配置文件..."
+  rm -rf /etc/docker
+  rm -rf /etc/containerd
+  rm -rf /etc/systemd/system/docker.service.d
+
+  echo "🧹 删除 Docker Compose..."
   rm -rf /usr/local/lib/docker
   rm -f /usr/local/bin/docker-compose
 
-  echo "✅ Docker 已彻底卸载"
+  echo "🧹 卸载系统包..."
+  case "$OS" in
+    ubuntu|debian)
+      apt purge -y docker* containerd* runc*
+      apt autoremove -y
+      ;;
+    centos|rocky|almalinux)
+      yum remove -y docker* containerd* runc*
+      ;;
+  esac
+
+  echo "🧹 清理 systemd 残留..."
+  systemctl daemon-reload
+  systemctl reset-failed
+
+  echo "🧹 删除 docker 用户组..."
+  getent group docker >/dev/null && groupdel docker
+
+  echo "🧹 清理日志..."
+  rm -rf /var/log/docker*
+  rm -rf /var/log/containerd*
+
+  echo "✅ Docker 已卸载"
 }
 
 # -------------------------------
